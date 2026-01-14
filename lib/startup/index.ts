@@ -5,8 +5,12 @@
  * Called from instrumentation.ts when the Next.js server starts
  */
 
+import fs from 'fs'
+import path from 'path'
 import type { Cron } from 'croner'
 
+import { prisma } from '@/lib/db'
+import { updateUserKubeconfig } from '@/lib/k8s/k8s-service-helper'
 import { logger as baseLogger } from '@/lib/logger'
 
 const logger = baseLogger.child({ module: 'lib/startup' })
@@ -17,6 +21,9 @@ const logger = baseLogger.child({ module: 'lib/startup' })
  */
 export async function initializeApp() {
   logger.info('Initializing application...')
+
+  // Step 0: Ensure guest user exists (for no-login mode)
+  await ensureGuestUser()
 
   // Step 1: Register event listeners
   // Event listeners are registered by importing the event modules
@@ -127,4 +134,54 @@ declare global {
   var __databaseReconcileJob: Cron | undefined
 
   var __sandboxReconcileJob: Cron | undefined
+}
+
+/**
+ * Ensure guest user exists and has kubeconfig
+ */
+async function ensureGuestUser() {
+  const userId = 'guest-user'
+
+  try {
+    // Check if user exists
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+    })
+
+    if (!user) {
+      logger.info('Creating guest user...')
+      await prisma.user.create({
+        data: {
+          id: userId,
+          name: 'Guest User',
+        },
+      })
+    }
+
+    // Ensure Kubeconfig
+    // Try KUBECONFIG env var, then default home location
+    const kubeconfigPath =
+      process.env.KUBECONFIG || path.join(process.env.HOME || '/root', '.kube/config')
+    let kubeconfigContent = ''
+
+    try {
+      if (fs.existsSync(kubeconfigPath)) {
+        kubeconfigContent = fs.readFileSync(kubeconfigPath, 'utf8')
+        logger.info(`Loaded kubeconfig from ${kubeconfigPath}`)
+      } else {
+        logger.warn(`Kubeconfig not found at ${kubeconfigPath}`)
+      }
+    } catch (error) {
+      logger.error(`Failed to read kubeconfig: ${error}`)
+    }
+
+    if (kubeconfigContent) {
+      await updateUserKubeconfig(userId, kubeconfigContent)
+      logger.info('Updated guest user kubeconfig')
+    } else {
+      logger.warn('No kubeconfig content available for guest user')
+    }
+  } catch (error) {
+    logger.error(`Failed to ensure guest user: ${error}`)
+  }
 }

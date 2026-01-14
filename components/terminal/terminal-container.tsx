@@ -58,8 +58,11 @@ export function TerminalContainer({ project, sandbox, isVisible = true }: Termin
   const [activeTabId, setActiveTabId] = useState('1');
 
   // =========================================================================
-  // Extract FileBrowser Credentials
+  // Extract Credentials
   // =========================================================================
+
+  const ttydAccessToken = project.environments?.find((env) => env.key === 'TTYD_ACCESS_TOKEN')
+    ?.value;
 
   const fileBrowserCredentials = (() => {
     const username = project.environments?.find((env) => env.key === 'FILE_BROWSER_USERNAME')
@@ -152,6 +155,7 @@ export function TerminalContainer({ project, sandbox, isVisible = true }: Termin
               key={tab.id}
               sandboxId={sandbox?.id ?? ''}
               ttydUrl={sandbox?.ttydUrl}
+              ttydAccessToken={ttydAccessToken}
               status={sandbox?.status ?? 'CREATING'}
               tabId={tab.id}
               fileBrowserUrl={sandbox?.fileBrowserUrl}

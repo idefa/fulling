@@ -34,6 +34,7 @@ import { XtermTerminal } from './xterm-terminal';
 export interface TerminalDisplayProps {
   sandboxId: string;
   ttydUrl?: string | null;
+  ttydAccessToken?: string;
   status: string;
   tabId: string;
   fileBrowserUrl?: string | null;
@@ -58,6 +59,7 @@ type ConnectionStatus = 'connecting' | 'connected' | 'error';
 export function TerminalDisplay({
   sandboxId,
   ttydUrl,
+  ttydAccessToken,
   status,
   tabId,
   fileBrowserUrl,
@@ -125,6 +127,7 @@ export function TerminalDisplay({
           <XtermTerminal
             key={`xterm-${tabId}`}
             wsUrl={ttydUrl}
+            accessToken={ttydAccessToken}
             sandboxId={sandboxId}
             theme={{
               foreground: '#d2d2d2',

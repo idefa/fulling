@@ -3,18 +3,20 @@
 # ttyd Entrypoint Script
 # =============================================================================
 #
-# Starts ttyd web terminal with HTTP Basic Auth enabled.
+# Starts ttyd web terminal with Custom Token Auth.
 #
 # Authentication Flow:
-# 1. ttyd validates credentials at HTTP/WebSocket layer via -c parameter
-# 2. URL format: ?authorization=base64(user:password)&arg=SESSION_ID
-# 3. ttyd-startup.sh handles session tracking (not auth) for file upload cwd detection
+# 1. Frontend sends token via ?arg=TOKEN
+# 2. ttyd passes arguments to the command
+# 3. /tmp/ttyd-auth.sh validates the token against TTYD_ACCESS_TOKEN env var
+# 4. If valid, execution continues to ttyd-startup.sh
 #
 # Required Environment Variables:
-#   TTYD_ACCESS_TOKEN - Password for HTTP Basic Auth (username is 'user')
+#   TTYD_ACCESS_TOKEN - The expected token value
 #
 # Optional URL Parameters (via -a flag):
-#   arg=SESSION_ID - Terminal session ID for file upload directory tracking
+#   arg=TOKEN      - The access token (MUST be first argument)
+#   arg=SESSION_ID - Terminal session ID (optional, second argument)
 #
 # =============================================================================
 
@@ -30,10 +32,41 @@ if [ -z "$TTYD_ACCESS_TOKEN" ]; then
 fi
 
 # -----------------------------------------------------------------------------
-# Build HTTP Basic Auth credential
-# Format: username:password (username is fixed as 'user')
+# Create Auth Wrapper Script
 # -----------------------------------------------------------------------------
-TTYD_CREDENTIAL="user:${TTYD_ACCESS_TOKEN}"
+# This script validates the token passed as the first argument ($1)
+# and then executes the original startup script with remaining arguments.
+# -----------------------------------------------------------------------------
+cat > /tmp/ttyd-auth.sh << 'EOF'
+#!/bin/bash
+set -e
+
+# $1 is the token passed via ?arg=TOKEN
+# $2 is the session ID passed via ?arg=SESSION_ID
+
+TOKEN="$1"
+
+if [ -z "$TTYD_ACCESS_TOKEN" ]; then
+    echo "Error: TTYD_ACCESS_TOKEN not set in environment"
+    exit 1
+fi
+
+# Check if token matches
+if [ "$TOKEN" != "$TTYD_ACCESS_TOKEN" ]; then
+    echo "🚫 Authentication failed"
+    # Sleep to prevent brute force
+    sleep 2
+    exit 1
+fi
+
+# Shift arguments so $1 becomes the session ID (if provided)
+shift
+
+# Execute the original startup script with remaining arguments
+exec /usr/local/bin/ttyd-startup.sh "$@"
+EOF
+
+chmod +x /tmp/ttyd-auth.sh
 
 # -----------------------------------------------------------------------------
 # Terminal theme configuration
@@ -70,26 +103,22 @@ if [ ! -f /usr/local/bin/ttyd-startup.sh ]; then
 fi
 
 # -----------------------------------------------------------------------------
-# Start ttyd with authentication
+# Start ttyd with Custom Authentication
 # -----------------------------------------------------------------------------
 # Parameters:
 #   -T xterm-256color  : Terminal type (widely supported)
 #   -W                 : Enable WebSocket compression
-#   -a                 : Allow URL arguments (?arg=SESSION_ID) to be passed to command
-#   -c credential      : HTTP Basic Auth (user:password)
+#   -a                 : Allow URL arguments (?arg=TOKEN&arg=SESSION_ID) to be passed to command
 #   -t theme           : Terminal color theme
 #
-# The command (ttyd-startup.sh) receives URL arguments:
-#   $1 = SESSION_ID (from ?arg=...)
-#
-# Authentication happens at HTTP/WebSocket level by ttyd.
-# ttyd-startup.sh only handles session tracking for file upload cwd detection.
+# The command (/tmp/ttyd-auth.sh) receives URL arguments:
+#   $1 = TOKEN
+#   $2 = SESSION_ID
 # -----------------------------------------------------------------------------
-echo "Starting ttyd with HTTP Basic Auth..."
+echo "Starting ttyd with Custom Auth..."
 exec ttyd \
     -T xterm-256color \
     -W \
     -a \
-    -c "$TTYD_CREDENTIAL" \
     -t "$THEME" \
-    /usr/local/bin/ttyd-startup.sh
+    /tmp/ttyd-auth.sh
