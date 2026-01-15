@@ -65,6 +65,7 @@ enum ClientCommand {
 
 export interface XtermTerminalProps {
   wsUrl: string;
+  accessToken?: string;
   sandboxId: string; // Sandbox ID for API calls
   theme?: {
     foreground?: string;
@@ -126,6 +127,7 @@ export interface XtermTerminalProps {
 
 export function XtermTerminal({
   wsUrl,
+  accessToken,
   sandboxId,
   theme,
   fontSize = 14,
@@ -349,24 +351,25 @@ export function XtermTerminal({
     const parseUrl = (): { wsFullUrl: string; authorization: string } | null => {
       try {
         const url = new URL(wsUrl);
-        // Get authorization parameter (base64 encoded credentials for HTTP Basic Auth)
-        const authorization = url.searchParams.get('authorization') || '';
 
-        if (!authorization) {
-          console.error('[XtermTerminal] No authorization found in URL');
-          return null;
+        // Remove authorization param if present (legacy)
+        url.searchParams.delete('authorization');
+
+        // Add args:
+        // 1. Access Token (for custom auth script)
+        // 2. Session ID (for cwd tracking)
+        // Order matters! ttyd passes these as $1, $2 to the command.
+        if (accessToken) {
+          url.searchParams.append('arg', accessToken);
         }
-
-        // Add session ID as arg parameter for ttyd-auth.sh
-        // URL format: ?authorization=base64(user:pass)&arg=SESSION_ID
         url.searchParams.append('arg', terminalSessionId.current);
 
         const wsProtocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
         const wsPath = url.pathname.replace(/\/$/, '') + '/ws';
         const wsFullUrl = `${wsProtocol}//${url.host}${wsPath}${url.search}`;
 
-        console.log('[XtermTerminal] Connecting to:', wsFullUrl.replace(authorization, '***'));
-        return { wsFullUrl, authorization };
+        console.log('[XtermTerminal] Connecting to:', wsFullUrl);
+        return { wsFullUrl, authorization: '' };
       } catch (error) {
         console.error('[XtermTerminal] Failed to parse URL:', error);
         return null;
