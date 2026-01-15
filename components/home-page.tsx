@@ -1,85 +1,18 @@
 'use client';
 
-import { useCallback, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useSession } from 'next-auth/react';
 
-import { authenticateWithSealos } from '@/app/actions/sealos-auth';
 import { MatrixRain } from '@/components/MatrixRain';
 import { Button } from '@/components/ui/button';
-import { useSealos } from '@/provider/sealos';
 
-/**
- * Home page client component with unified rendering.
- *
- * Get Started Button Behavior:
- * - Non-Sealos + Authenticated: Go to /projects
- * - Non-Sealos + Unauthenticated: Go to /login
- * - Sealos + Authenticated: Go to /projects
- * - Sealos + Unauthenticated: Trigger Sealos auth → then go to /projects
- */
 export function HomePage() {
   const router = useRouter();
-  const { status } = useSession();
-  const { isInitialized, isLoading, isSealos, sealosToken, sealosKubeconfig } = useSealos();
 
-  const [isAuthenticating, setIsAuthenticating] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
-
-  // Determine button action based on environment and auth status
-  const handleGetStarted = async () => {
-    // Clear previous errors on retry
-    setAuthError(null);
-
-    // Already authenticated - go to projects
-    if (status === 'authenticated') {
-      router.push('/projects');
-      return;
-    }
-
-    // Non-Sealos environment - go to login
-    if (!isSealos) {
-      router.push('/login');
-      return;
-    }
-
-    // Sealos environment + unauthenticated - trigger Sealos auth
-    if (!sealosToken || !sealosKubeconfig) {
-      setAuthError('Missing Sealos credentials');
-      return;
-    }
-
-    setIsAuthenticating(true);
-
-    try {
-      const result = await authenticateWithSealos(sealosToken, sealosKubeconfig);
-
-      if (result.success) {
-        // Authentication successful - redirect to projects
-        router.push('/projects');
-        router.refresh();
-      } else {
-        setAuthError(result.error || 'Authentication failed');
-        setIsAuthenticating(false);
-      }
-    } catch (error) {
-      setAuthError(error instanceof Error ? error.message : 'Unknown error');
-      setIsAuthenticating(false);
-    }
+  const handleGetStarted = () => {
+    router.push('/projects');
   };
-
-  const getButtonText = useCallback(() => {
-    if (status === 'authenticated') {
-      return 'Go to Projects';
-    }
-    return 'Get Started';
-  }, [status]);
-
-  // Show minimal loading during initialization
-  const isInitializing = !isInitialized || isLoading;
-  const isButtonDisabled = isInitializing || isAuthenticating;
 
   return (
     <>
@@ -118,31 +51,16 @@ export function HomePage() {
             </p>
           </div>
 
-
-
           {/* Divider with VS Code styling */}
           <div className="w-32 h-1 bg-secondary rounded-full"></div>
-
-          {/* Error message - with aria attributes for accessibility */}
-          {authError && (
-            <div
-              className="mb-4 p-3 bg-destructive/10 border border-destructive/50 rounded text-destructive text-sm max-w-md mx-auto"
-              role="alert"
-              aria-live="polite"
-            >
-              {authError}
-            </div>
-          )}
 
           <div className="flex gap-8 justify-center">
             <Button
               size="lg"
               onClick={handleGetStarted}
-              disabled={isButtonDisabled}
-              aria-busy={isAuthenticating}
               className="w-48"
             >
-              {getButtonText()}
+              Get Started
             </Button>
             <Link href="https://github.com/FullAgent/fulling" target="_blank" rel="noopener">
               <Button
@@ -157,21 +75,6 @@ export function HomePage() {
           </div>
         </div>
       </div>
-
-      {/* Authentication overlay - shown during Sealos auth process */}
-      {isAuthenticating && (
-        <div
-          className="fixed inset-0 bg-background/90 flex items-center justify-center z-50"
-          role="dialog"
-          aria-label="Authentication in progress"
-          aria-modal="true"
-        >
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-foreground mx-auto mb-4"></div>
-            <p className="text-muted-foreground text-sm">Authenticating with Sealos...</p>
-          </div>
-        </div>
-      )}
     </>
   );
 }
