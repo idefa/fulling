@@ -8,6 +8,7 @@
 import type { Cron } from 'croner'
 
 import { logger as baseLogger } from '@/lib/logger'
+import { seedDefaultUser } from '@/lib/seed'
 
 const logger = baseLogger.child({ module: 'lib/startup' })
 
@@ -17,6 +18,15 @@ const logger = baseLogger.child({ module: 'lib/startup' })
  */
 export async function initializeApp() {
   logger.info('Initializing application...')
+
+  // Step 0: Seed default user (for minimized project management)
+  // We do this first to ensure the default user exists before any requests come in
+  try {
+    await seedDefaultUser()
+  } catch (error) {
+    logger.error(`Failed to seed default user: ${error}`)
+    // Continue initialization even if seeding fails (maybe env vars are missing)
+  }
 
   // Step 1: Register event listeners
   // Event listeners are registered by importing the event modules
