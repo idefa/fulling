@@ -956,10 +956,35 @@ chmod -R u+rwX,g+rX,o+rX /home/fulling/next 2>&1 || {
 FILE_COUNT=$(find /home/fulling/next -type f | wc -l)
 echo "✓ Copied $FILE_COUNT files"
 
+# -----------------------------------------------------------------------------
+# Step 3: Install Claude Code (to user home)
+# -----------------------------------------------------------------------------
+echo ""
+echo "=== Installing Claude Code ==="
+export NPM_CONFIG_PREFIX=/home/fulling/.npm-global
+mkdir -p $NPM_CONFIG_PREFIX
+
+if [ ! -f "$NPM_CONFIG_PREFIX/bin/claude" ]; then
+  echo "→ Installing Claude Code CLI to $NPM_CONFIG_PREFIX..."
+  # Use --no-audit --no-fund to speed up and reduce output
+  npm install -g @anthropic-ai/claude-code --no-audit --no-fund --quiet || echo "⚠ Warning: Failed to install Claude Code"
+else
+  echo "✓ Claude Code is already installed"
+fi
+
+# Add to .bashrc if not present
+if [ -f /home/fulling/.bashrc ] && ! grep -q ".npm-global/bin" /home/fulling/.bashrc; then
+  echo "" >> /home/fulling/.bashrc
+  echo '# Added by Init Container' >> /home/fulling/.bashrc
+  echo 'export PATH=$PATH:/home/fulling/.npm-global/bin' >> /home/fulling/.bashrc
+  echo "✓ Added .npm-global/bin to .bashrc"
+fi
+
 echo ""
 echo "=== Initialization Summary ==="
 echo "✓ .bashrc: $([ -f /home/fulling/.bashrc ] && echo 'ready' || echo 'missing')"
 echo "✓ Next.js project: ready (newly created)"
+echo "✓ Claude Code: $([ -f $NPM_CONFIG_PREFIX/bin/claude ] && echo 'installed' || echo 'missing')"
 echo "✓ Location: /home/fulling/next"
 echo "✓ Ownership: agent (1001:1001)"
 echo "✓ Files copied: $FILE_COUNT"
