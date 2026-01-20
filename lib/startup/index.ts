@@ -27,6 +27,10 @@ export async function initializeApp() {
   // Jobs run on cron schedules to reconcile resources
   await startBackgroundJobs()
 
+  // Step 3: Ensure mock user exists (for dev/minimal mode)
+  const { ensureMockUser } = await import('@/lib/seed-mock-user')
+  await ensureMockUser()
+
   logger.info('Application initialized successfully')
 }
 

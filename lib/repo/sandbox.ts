@@ -69,26 +69,35 @@ export async function acquireAndLockSandboxes(
     const lockExpiryMs = (baseLockSeconds + randomSeconds) * 1000
     const lockUntil = new Date(now.getTime() + lockExpiryMs)
 
-    // Use raw SQL with FOR UPDATE SKIP LOCKED for atomic query+lock
-    // This ensures multiple instances don't compete for the same records
-    // Wrapped in transaction for better isolation
+    // SQLite-compatible implementation (no FOR UPDATE SKIP LOCKED)
+    // We use a transaction to ensure atomicity
     const lockedSandboxes = await prisma.$transaction(async (tx) => {
-      return await tx.$queryRaw<Sandbox[]>`
-        UPDATE "Sandbox"
-        SET
-          "lockedUntil" = ${lockUntil},
-          "updatedAt" = NOW()
-        WHERE "id" IN (
-          SELECT "id"
-          FROM "Sandbox"
-          WHERE "status" IN ('CREATING', 'STARTING', 'STOPPING', 'TERMINATING','UPDATING')
-            AND ("lockedUntil" IS NULL OR "lockedUntil" <= ${now})
-          ORDER BY "updatedAt" ASC
-          LIMIT ${limit}
-          FOR UPDATE SKIP LOCKED
-        )
-        RETURNING *
-      `
+      // 1. Find candidates
+      const candidates = await tx.sandbox.findMany({
+        where: {
+          status: { in: ['CREATING', 'STARTING', 'STOPPING', 'TERMINATING', 'UPDATING'] },
+          OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }],
+        },
+        orderBy: { updatedAt: 'asc' },
+        take: limit,
+      })
+
+      if (candidates.length === 0) {
+        return []
+      }
+
+      const ids = candidates.map((c) => c.id)
+
+      // 2. Lock them
+      await tx.sandbox.updateMany({
+        where: { id: { in: ids } },
+        data: {
+          lockedUntil: lockUntil,
+          updatedAt: new Date(),
+        },
+      })
+
+      return candidates
     })
 
     if (lockedSandboxes.length === 0) {
@@ -133,22 +142,20 @@ export async function updateSandboxStatus(
   try {
     logger.info(`Attempting to update sandbox ${sandboxId} status to ${newStatus}`)
 
-    // Use transaction with row-level lock
+    // SQLite-compatible implementation
     const result = await prisma.$transaction(async (tx) => {
-      // Try to lock the row, skip if already locked
-      const locked = await tx.$queryRaw<Array<{ id: string; status: string }>>`
-        SELECT id, status
-        FROM "Sandbox"
-        WHERE id = ${sandboxId}
-        FOR UPDATE SKIP LOCKED
-      `
+      // Check if exists
+      const sandbox = await tx.sandbox.findUnique({
+        where: { id: sandboxId },
+        select: { id: true, status: true },
+      })
 
-      if (locked.length === 0) {
-        // Row is locked by another transaction or doesn't exist
+      if (!sandbox) {
+        // Row doesn't exist
         return { success: false, previousStatus: null }
       }
 
-      const previousStatus = locked[0].status
+      const previousStatus = sandbox.status
 
       // Update the status
       await tx.sandbox.update({

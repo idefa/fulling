@@ -69,28 +69,35 @@ export async function acquireAndLockDatabases(
     const lockExpiryMs = (baseLockSeconds + randomSeconds) * 1000
     const lockUntil = new Date(now.getTime() + lockExpiryMs)
 
-    // Use raw SQL with FOR UPDATE SKIP LOCKED for atomic query+lock
-    // This ensures multiple instances don't compete for the same records
-    // Wrapped in transaction for better isolation
+    // SQLite-compatible implementation
     const lockedDatabases = await prisma.$transaction(async (tx) => {
-      return await tx.$queryRaw<Database[]>`
-        UPDATE "Database"
-        SET
-          "lockedUntil" = ${lockUntil},
-          "updatedAt" = NOW()
-        WHERE "id" IN (
-          SELECT "id"
-          FROM "Database"
-          WHERE "status" IN ('CREATING', 'STARTING', 'STOPPING', 'TERMINATING')
-            AND ("lockedUntil" IS NULL OR "lockedUntil" <= ${now})
-          ORDER BY "updatedAt" ASC
-          LIMIT ${limit}
-          FOR UPDATE SKIP LOCKED
-        )
-        RETURNING *
-      `
+      // 1. Find candidates
+      const candidates = await tx.database.findMany({
+        where: {
+          status: { in: ['CREATING', 'STARTING', 'STOPPING', 'TERMINATING'] },
+          OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }],
+        },
+        orderBy: { updatedAt: 'asc' },
+        take: limit,
+      })
+
+      if (candidates.length === 0) {
+        return []
+      }
+
+      const ids = candidates.map((c) => c.id)
+
+      // 2. Lock them
+      await tx.database.updateMany({
+        where: { id: { in: ids } },
+        data: {
+          lockedUntil: lockUntil,
+          updatedAt: new Date(),
+        },
+      })
+
+      return candidates
     })
-    // After a transaction commits, the for update lock is released.
 
     if (lockedDatabases.length === 0) {
       return []
@@ -134,22 +141,20 @@ export async function updateDatabaseStatus(
   try {
     logger.info(`Attempting to update database ${databaseId} status to ${newStatus}`)
 
-    // Use transaction with row-level lock
+    // SQLite-compatible implementation
     const result = await prisma.$transaction(async (tx) => {
-      // Try to lock the row, skip if already locked
-      const locked = await tx.$queryRaw<Array<{ id: string; status: string }>>`
-        SELECT id, status
-        FROM "Database"
-        WHERE id = ${databaseId}
-        FOR UPDATE SKIP LOCKED
-      `
+      // Check if exists
+      const database = await tx.database.findUnique({
+        where: { id: databaseId },
+        select: { id: true, status: true },
+      })
 
-      if (locked.length === 0) {
-        // Row is locked by another transaction or doesn't exist
+      if (!database) {
+        // Row doesn't exist
         return { success: false, previousStatus: null }
       }
 
-      const previousStatus = locked[0].status
+      const previousStatus = database.status
 
       // Update the status
       await tx.database.update({
