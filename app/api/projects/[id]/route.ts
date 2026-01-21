@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 
 import { withAuth } from '@/lib/api-auth'
 import { prisma } from '@/lib/db'
+import { updateProjectStatus } from '@/lib/repo/project'
 
 type ProjectWithFullRelations = Prisma.ProjectGetPayload<{
   include: {
@@ -50,5 +51,36 @@ export const GET = withAuth<GetProjectResponse>(async (_req, context, session) =
   } catch (error) {
     console.error('Error fetching project:', error)
     return NextResponse.json({ error: 'Failed to fetch project details' }, { status: 500 })
+  }
+})
+
+/**
+ * DELETE /api/projects/[id]
+ * Delete project (starts termination process)
+ */
+export const DELETE = withAuth(async (_req, context, session) => {
+  const resolvedParams = await context.params
+  const projectId = Array.isArray(resolvedParams.id) ? resolvedParams.id[0] : resolvedParams.id
+
+  try {
+    // Verify project ownership
+    const project = await prisma.project.findFirst({
+      where: {
+        id: projectId,
+        userId: session.user.id,
+      },
+    })
+
+    if (!project) {
+      return NextResponse.json({ error: 'Project not found' }, { status: 404 })
+    }
+
+    // Mark project and resources as TERMINATING
+    await updateProjectStatus(projectId, 'TERMINATING')
+
+    return NextResponse.json({ message: 'Project deletion started' }, { status: 202 })
+  } catch (error) {
+    console.error('Error deleting project:', error)
+    return NextResponse.json({ error: 'Failed to delete project' }, { status: 500 })
   }
 })

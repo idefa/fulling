@@ -44,12 +44,7 @@ export async function getSandboxWithRelations(args?: {
 
 /**
  * Atomically acquire and lock sandboxes for processing
- * Uses PostgreSQL's FOR UPDATE SKIP LOCKED to prevent thundering herd
- *
- * This is the preferred method for reconcile jobs as it:
- * 1. Atomically queries and locks in a single operation
- * 2. Each instance gets different records (no competition)
- * 3. Adds random offset to lock expiry to prevent thundering herd
+ * SQLite compatible version (optimistic locking loop)
  *
  * @param limit - Maximum number of sandboxes to acquire
  * @param baseLockSeconds - Base lock duration in seconds
@@ -64,46 +59,66 @@ export async function acquireAndLockSandboxes(
   try {
     const now = new Date()
     const randomSeconds = Math.random() * randomOffsetSeconds
-
-    // Calculate lock expiry time in application layer to avoid SQL injection
     const lockExpiryMs = (baseLockSeconds + randomSeconds) * 1000
     const lockUntil = new Date(now.getTime() + lockExpiryMs)
 
-    // Use raw SQL with FOR UPDATE SKIP LOCKED for atomic query+lock
-    // This ensures multiple instances don't compete for the same records
-    // Wrapped in transaction for better isolation
-    const lockedSandboxes = await prisma.$transaction(async (tx) => {
-      return await tx.$queryRaw<Sandbox[]>`
-        UPDATE "Sandbox"
-        SET
-          "lockedUntil" = ${lockUntil},
-          "updatedAt" = NOW()
-        WHERE "id" IN (
-          SELECT "id"
-          FROM "Sandbox"
-          WHERE "status" IN ('CREATING', 'STARTING', 'STOPPING', 'TERMINATING','UPDATING')
-            AND ("lockedUntil" IS NULL OR "lockedUntil" <= ${now})
-          ORDER BY "updatedAt" ASC
-          LIMIT ${limit}
-          FOR UPDATE SKIP LOCKED
-        )
-        RETURNING *
-      `
+    // SQLite-compatible optimistic locking loop
+    const lockedIds: string[] = []
+
+    // 1. Find candidates
+    const candidates = await prisma.sandbox.findMany({
+      where: {
+        status: { in: ['CREATING', 'STARTING', 'STOPPING', 'TERMINATING', 'UPDATING'] },
+        OR: [
+          { lockedUntil: null },
+          { lockedUntil: { lte: now } }
+        ]
+      },
+      orderBy: { updatedAt: 'asc' },
+      take: limit * 2 // Fetch more to reduce retries
     })
 
-    if (lockedSandboxes.length === 0) {
+    // 2. Try to lock each candidate
+    for (const candidate of candidates) {
+      if (lockedIds.length >= limit) break;
+
+      try {
+        const result = await prisma.sandbox.updateMany({
+          where: {
+            id: candidate.id,
+            // Ensure strictly that it's still unlocked
+            OR: [
+               { lockedUntil: null },
+               { lockedUntil: { lte: now } }
+            ]
+          },
+          data: {
+            lockedUntil: lockUntil,
+            updatedAt: new Date()
+          }
+        })
+
+        if (result.count > 0) {
+          lockedIds.push(candidate.id)
+        }
+      } catch (e) {
+        // Ignore contention errors
+      }
+    }
+
+    if (lockedIds.length === 0) {
       return []
     }
 
     logger.info(
-      `Atomically acquired and locked ${lockedSandboxes.length} sandboxes (limit: ${limit}, lock until: ${lockUntil.toISOString()})`
+      `Atomically acquired and locked ${lockedIds.length} sandboxes (limit: ${limit}, lock until: ${lockUntil.toISOString()})`
     )
 
     // Fetch full relations for the locked sandboxes
     const sandboxesWithRelations = await prisma.sandbox.findMany({
       where: {
         id: {
-          in: lockedSandboxes.map((sb) => sb.id),
+          in: lockedIds,
         },
       },
       include: sandboxWithRelationsInclude,
@@ -112,19 +127,17 @@ export async function acquireAndLockSandboxes(
     return sandboxesWithRelations
   } catch (error) {
     logger.error(`Error acquiring and locking sandboxes: ${error}`)
-    // For database errors, we return empty array to allow the reconcile job to continue
-    // The next cycle will retry
     return []
   }
 }
 
 /**
- * Update sandbox status with row-level locking
- * Uses PostgreSQL's SELECT FOR UPDATE SKIP LOCKED for atomic operation
+ * Update sandbox status
+ * SQLite compatible version (direct update)
  *
  * @param sandboxId - Sandbox ID
  * @param newStatus - New status to set
- * @returns True if updated, false if row is locked or not found
+ * @returns True if updated, false if not found
  */
 export async function updateSandboxStatus(
   sandboxId: string,
@@ -133,45 +146,20 @@ export async function updateSandboxStatus(
   try {
     logger.info(`Attempting to update sandbox ${sandboxId} status to ${newStatus}`)
 
-    // Use transaction with row-level lock
-    const result = await prisma.$transaction(async (tx) => {
-      // Try to lock the row, skip if already locked
-      const locked = await tx.$queryRaw<Array<{ id: string; status: string }>>`
-        SELECT id, status
-        FROM "Sandbox"
-        WHERE id = ${sandboxId}
-        FOR UPDATE SKIP LOCKED
-      `
-
-      if (locked.length === 0) {
-        // Row is locked by another transaction or doesn't exist
-        return { success: false, previousStatus: null }
-      }
-
-      const previousStatus = locked[0].status
-
-      // Update the status
-      await tx.sandbox.update({
+    // Direct update (SQLite compatible)
+    await prisma.sandbox.update({
         where: { id: sandboxId },
         data: {
           status: newStatus,
           updatedAt: new Date(),
         },
-      })
-
-      return { success: true, previousStatus }
     })
 
-    if (!result.success) {
-      logger.warn(`Cannot update sandbox ${sandboxId} status - row is locked or not found`)
-      return false
-    }
-
-    logger.info(`Sandbox ${sandboxId} status updated: ${result.previousStatus} -> ${newStatus}`)
+    logger.info(`Sandbox ${sandboxId} status updated to ${newStatus}`)
     return true
   } catch (error) {
     logger.error(`Failed to update sandbox ${sandboxId} status: ${error}`)
-    throw error
+    return false
   }
 }
 
