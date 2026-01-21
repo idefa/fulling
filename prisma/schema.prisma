@@ -4,7 +4,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
@@ -31,7 +31,7 @@ model UserIdentity {
   // { "token": "github_access_token", "scope": "repo read:user" }
   // { "passwordHash": "bcrypt_hash", "needReset": false }
   // { "sealosId": "xxaffeee", "sealosKubeconfig": "sealos_kubeconfig" }
-  metadata Json @default("{}")
+  metadata Json
 
   isPrimary Boolean  @default(false) // Mark primary login method
   createdAt DateTime @default(now())
