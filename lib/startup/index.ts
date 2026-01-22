@@ -27,6 +27,10 @@ export async function initializeApp() {
   // Jobs run on cron schedules to reconcile resources
   await startBackgroundJobs()
 
+  // Step 3: Seed default user (for mock auth)
+  const { seedDefaultUser } = await import('@/lib/seed-user')
+  await seedDefaultUser()
+
   logger.info('Application initialized successfully')
 }
 
