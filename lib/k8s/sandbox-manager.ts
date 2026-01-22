@@ -941,16 +941,39 @@ fi
 
 echo "✓ Next.js project template copied successfully"
 
+# -----------------------------------------------------------------------------
+# Step 3: Install Claude Code (if not exists)
+# -----------------------------------------------------------------------------
+export NPM_CONFIG_PREFIX=/home/fulling/.npm-global
+export PATH=$NPM_CONFIG_PREFIX/bin:$PATH
+
+if [ ! -f "$NPM_CONFIG_PREFIX/bin/claude" ]; then
+  echo "→ Installing @anthropic-ai/claude-code..."
+  # Install claude-code globally in the user's home directory
+  npm install -g @anthropic-ai/claude-code --quiet
+  echo "✓ @anthropic-ai/claude-code installed"
+else
+  echo "✓ @anthropic-ai/claude-code already installed"
+fi
+
 # Set ownership and permissions for copied files
 # Note: Even though source files are agent:agent in the image,
 # cp creates new files owned by the current user (root in init container)
 echo "→ Setting ownership (agent:1001) and permissions..."
-chown -R 1001:1001 /home/fulling/next 2>&1 || {
+chown -R 1001:1001 /home/fulling/next /home/fulling/.npm-global 2>&1 || {
   echo "⚠ Warning: Failed to set ownership, but continuing..."
 }
 chmod -R u+rwX,g+rX,o+rX /home/fulling/next 2>&1 || {
   echo "⚠ Warning: Failed to set permissions, but continuing..."
 }
+
+# Update .bashrc to include new path if not already there
+if ! grep -q "NPM_CONFIG_PREFIX" /home/fulling/.bashrc; then
+  echo "" >> /home/fulling/.bashrc
+  echo "# Claude Code path" >> /home/fulling/.bashrc
+  echo "export NPM_CONFIG_PREFIX=/home/fulling/.npm-global" >> /home/fulling/.bashrc
+  echo "export PATH=\$NPM_CONFIG_PREFIX/bin:\$PATH" >> /home/fulling/.bashrc
+fi
 
 # Count files for verification
 FILE_COUNT=$(find /home/fulling/next -type f | wc -l)
@@ -959,6 +982,7 @@ echo "✓ Copied $FILE_COUNT files"
 echo ""
 echo "=== Initialization Summary ==="
 echo "✓ .bashrc: $([ -f /home/fulling/.bashrc ] && echo 'ready' || echo 'missing')"
+echo "✓ Claude Code: ready"
 echo "✓ Next.js project: ready (newly created)"
 echo "✓ Location: /home/fulling/next"
 echo "✓ Ownership: agent (1001:1001)"
