@@ -29,7 +29,11 @@ export class KubernetesService {
 
   constructor(configStr: string) {
     this.kc = new k8s.KubeConfig()
-    this.kc.loadFromString(configStr)
+    if (configStr && configStr.trim().length > 0) {
+      this.kc.loadFromString(configStr)
+    } else {
+      this.kc.loadFromDefault()
+    }
 
     // Initialize managers
     this.databaseManager = new DatabaseManager(this.kc)
