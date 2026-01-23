@@ -27,7 +27,10 @@ export async function getK8sServiceForUser(userId: string): Promise<KubernetesSe
   })
 
   if (!kubeconfigEntry) {
-    throw new Error(`User [${userId}] does not have KUBECONFIG configured`)
+    // If user doesn't have kubeconfig, check if we should use default
+    // We pass empty string to let factory/service load from default
+    const service = k8sServiceFactory.getService(userId, '')
+    return service
   }
 
   // Get service from factory (automatically cached and reused)
