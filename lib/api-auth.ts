@@ -78,7 +78,18 @@ export function withAuth<T = unknown>(handler: AuthenticatedHandler<T>) {
 
     try {
       // Check authentication using NextAuth v5
-      const session = await auth()
+      let session = await auth()
+
+      // Mock authentication for development or minimal mode
+      if (!session && process.env.NEXT_PUBLIC_MOCK_USER) {
+        logger.info('Using MOCK authentication')
+        session = {
+          user: {
+            id: 'default-user',
+            name: 'Default User',
+          },
+        } as any
+      }
 
       if (!session || !session.user?.id) {
         const duration = Date.now() - startTime
@@ -138,7 +149,17 @@ export function withAuth<T = unknown>(handler: AuthenticatedHandler<T>) {
  * @throws NextResponse with 401 if not authenticated
  */
 export async function requireAuth(req: NextRequest): Promise<AuthSession> {
-  const session = await auth()
+  let session = await auth()
+
+  // Mock authentication for development or minimal mode
+  if (!session && process.env.NEXT_PUBLIC_MOCK_USER) {
+    session = {
+      user: {
+        id: 'default-user',
+        name: 'Default User',
+      },
+    } as any
+  }
 
   if (!session || !session.user?.id) {
     logger.warn(`Unauthorized: ${req.method} ${req.nextUrl.pathname}`)
@@ -173,7 +194,17 @@ export async function requireAuth(req: NextRequest): Promise<AuthSession> {
  * @returns Session or null
  */
 export async function optionalAuth(): Promise<AuthSession | null> {
-  const session = await auth()
+  let session = await auth()
+
+  // Mock authentication for development or minimal mode
+  if (!session && process.env.NEXT_PUBLIC_MOCK_USER) {
+    session = {
+      user: {
+        id: 'default-user',
+        name: 'Default User',
+      },
+    } as any
+  }
 
   if (!session || !session.user?.id) {
     return null
