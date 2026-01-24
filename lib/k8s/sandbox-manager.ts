@@ -881,6 +881,32 @@ else
 fi
 
 # -----------------------------------------------------------------------------
+# Step 1.5: Install Claude Code (if not exists)
+# -----------------------------------------------------------------------------
+echo "→ Checking Claude Code installation..."
+export NPM_CONFIG_PREFIX=/home/fulling/.npm-global
+export PATH=$NPM_CONFIG_PREFIX/bin:$PATH
+
+if ! command -v claude >/dev/null 2>&1; then
+  echo "→ Installing @anthropic-ai/claude-code..."
+  # Create directory if not exists
+  mkdir -p /home/fulling/.npm-global
+
+  # Install
+  npm install -g @anthropic-ai/claude-code --quiet 2>&1 || echo "⚠ Warning: Failed to install claude-code"
+
+  echo "✓ Claude Code installed"
+else
+  echo "✓ Claude Code already installed"
+fi
+
+# Add PATH to .bashrc if not present
+if ! grep -q ".npm-global/bin" /home/fulling/.bashrc; then
+  echo "→ Adding .npm-global/bin to PATH in .bashrc"
+  echo 'export PATH=/home/fulling/.npm-global/bin:$PATH' >> /home/fulling/.bashrc
+fi
+
+# -----------------------------------------------------------------------------
 # Step 2: Initialize Next.js project (if not exists or empty)
 # Rationale: ANY file in next/ indicates user work - must not overwrite
 # -----------------------------------------------------------------------------
