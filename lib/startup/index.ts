@@ -23,6 +23,10 @@ export async function initializeApp() {
   // The import statements execute the listener registration code
   await registerEventListeners()
 
+  // Step 1.5: Seed default user (for minimal project management mode)
+  const { seedDefaultUser } = await import('@/lib/startup/seed-user')
+  await seedDefaultUser()
+
   // Step 2: Start background jobs
   // Jobs run on cron schedules to reconcile resources
   await startBackgroundJobs()
