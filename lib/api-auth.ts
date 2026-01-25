@@ -77,24 +77,18 @@ export function withAuth<T = unknown>(handler: AuthenticatedHandler<T>) {
     const startTime = Date.now()
 
     try {
-      // Check authentication using NextAuth v5
-      const session = await auth()
-
-      if (!session || !session.user?.id) {
-        const duration = Date.now() - startTime
-        logger.warn(
-          `Unauthorized access attempt: ${req.method} ${req.nextUrl.pathname} (${duration}ms)`
-        )
-        return NextResponse.json(
-          { error: 'Unauthorized' },
-          { status: 401 }
-        ) as NextResponse<T>
-      }
+      // Bypass authentication: Always use default user
+      const session = {
+        user: {
+          id: 'default-user',
+          name: 'Default User',
+        },
+      } as AuthSession
 
       // Log successful authentication
       const duration = Date.now() - startTime
       logger.debug(
-        `Auth OK: ${req.method} ${req.nextUrl.pathname} | User: ${session.user.id} (${duration}ms)`
+        `Auth Bypassed: ${req.method} ${req.nextUrl.pathname} | User: ${session.user.id} (${duration}ms)`
       )
 
       // Call the original handler with verified session

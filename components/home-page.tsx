@@ -30,52 +30,12 @@ export function HomePage() {
 
   // Determine button action based on environment and auth status
   const handleGetStarted = async () => {
-    // Clear previous errors on retry
-    setAuthError(null);
-
-    // Already authenticated - go to projects
-    if (status === 'authenticated') {
-      router.push('/projects');
-      return;
-    }
-
-    // Non-Sealos environment - go to login
-    if (!isSealos) {
-      router.push('/login');
-      return;
-    }
-
-    // Sealos environment + unauthenticated - trigger Sealos auth
-    if (!sealosToken || !sealosKubeconfig) {
-      setAuthError('Missing Sealos credentials');
-      return;
-    }
-
-    setIsAuthenticating(true);
-
-    try {
-      const result = await authenticateWithSealos(sealosToken, sealosKubeconfig);
-
-      if (result.success) {
-        // Authentication successful - redirect to projects
-        router.push('/projects');
-        router.refresh();
-      } else {
-        setAuthError(result.error || 'Authentication failed');
-        setIsAuthenticating(false);
-      }
-    } catch (error) {
-      setAuthError(error instanceof Error ? error.message : 'Unknown error');
-      setIsAuthenticating(false);
-    }
+    router.push('/projects');
   };
 
   const getButtonText = useCallback(() => {
-    if (status === 'authenticated') {
-      return 'Go to Projects';
-    }
-    return 'Get Started';
-  }, [status]);
+    return 'Go to Projects';
+  }, []);
 
   // Show minimal loading during initialization
   const isInitializing = !isInitialized || isLoading;

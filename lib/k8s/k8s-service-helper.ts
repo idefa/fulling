@@ -27,6 +27,12 @@ export async function getK8sServiceForUser(userId: string): Promise<KubernetesSe
   })
 
   if (!kubeconfigEntry) {
+    // Fallback for default-user (minimal project management mode)
+    if (userId === 'default-user') {
+      // Pass empty string to trigger loadFromDefault() in KubernetesService
+      return k8sServiceFactory.getService(userId, '')
+    }
+
     throw new Error(`User [${userId}] does not have KUBECONFIG configured`)
   }
 
