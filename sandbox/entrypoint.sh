@@ -3,17 +3,18 @@
 # ttyd Entrypoint Script
 # =============================================================================
 #
-# Starts ttyd web terminal with HTTP Basic Auth enabled.
+# Starts ttyd web terminal with token-based authentication (via arguments).
 #
 # Authentication Flow:
-# 1. ttyd validates credentials at HTTP/WebSocket layer via -c parameter
-# 2. URL format: ?authorization=base64(user:password)&arg=SESSION_ID
-# 3. ttyd-startup.sh handles session tracking (not auth) for file upload cwd detection
+# 1. ttyd passes URL arguments to the command (ttyd-startup.sh) via -a parameter.
+# 2. URL format: ?arg=TOKEN&arg=SESSION_ID
+# 3. ttyd-startup.sh validates the first argument (TOKEN) against TTYD_ACCESS_TOKEN env var.
 #
 # Required Environment Variables:
-#   TTYD_ACCESS_TOKEN - Password for HTTP Basic Auth (username is 'user')
+#   TTYD_ACCESS_TOKEN - Secret token for authentication
 #
 # Optional URL Parameters (via -a flag):
+#   arg=TOKEN - Authentication token (must match TTYD_ACCESS_TOKEN)
 #   arg=SESSION_ID - Terminal session ID for file upload directory tracking
 #
 # =============================================================================
@@ -28,12 +29,6 @@ if [ -z "$TTYD_ACCESS_TOKEN" ]; then
     echo "This is required for terminal authentication"
     exit 1
 fi
-
-# -----------------------------------------------------------------------------
-# Build HTTP Basic Auth credential
-# Format: username:password (username is fixed as 'user')
-# -----------------------------------------------------------------------------
-TTYD_CREDENTIAL="user:${TTYD_ACCESS_TOKEN}"
 
 # -----------------------------------------------------------------------------
 # Terminal theme configuration
@@ -82,14 +77,12 @@ fi
 # The command (ttyd-startup.sh) receives URL arguments:
 #   $1 = SESSION_ID (from ?arg=...)
 #
-# Authentication happens at HTTP/WebSocket level by ttyd.
-# ttyd-startup.sh only handles session tracking for file upload cwd detection.
+# Authentication happens in ttyd-startup.sh by checking the first argument.
 # -----------------------------------------------------------------------------
-echo "Starting ttyd with HTTP Basic Auth..."
+echo "Starting ttyd..."
 exec ttyd \
     -T xterm-256color \
     -W \
     -a \
-    -c "$TTYD_CREDENTIAL" \
     -t "$THEME" \
     /usr/local/bin/ttyd-startup.sh

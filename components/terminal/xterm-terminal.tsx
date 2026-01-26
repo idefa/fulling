@@ -346,27 +346,29 @@ export function XtermTerminal({
     // Helper: Parse WebSocket URL and add session ID
     // -----------------------------------------------------------------------
 
-    const parseUrl = (): { wsFullUrl: string; authorization: string } | null => {
+    const parseUrl = (): { wsFullUrl: string } | null => {
       try {
         const url = new URL(wsUrl);
-        // Get authorization parameter (base64 encoded credentials for HTTP Basic Auth)
-        const authorization = url.searchParams.get('authorization') || '';
 
-        if (!authorization) {
-          console.error('[XtermTerminal] No authorization found in URL');
-          return null;
-        }
-
-        // Add session ID as arg parameter for ttyd-auth.sh
-        // URL format: ?authorization=base64(user:pass)&arg=SESSION_ID
+        // Add session ID as arg parameter for ttyd-startup.sh
+        // URL format: ?arg=TOKEN&arg=SESSION_ID
+        // We assume wsUrl already contains ?arg=TOKEN if authentication is required
         url.searchParams.append('arg', terminalSessionId.current);
 
         const wsProtocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
         const wsPath = url.pathname.replace(/\/$/, '') + '/ws';
         const wsFullUrl = `${wsProtocol}//${url.host}${wsPath}${url.search}`;
 
-        console.log('[XtermTerminal] Connecting to:', wsFullUrl.replace(authorization, '***'));
-        return { wsFullUrl, authorization };
+        // Mask token in logs
+        const logUrl = new URL(wsFullUrl);
+        const args = logUrl.searchParams.getAll('arg');
+        if (args.length > 0) {
+          logUrl.searchParams.delete('arg');
+          args.forEach(() => logUrl.searchParams.append('arg', '***'));
+        }
+
+        console.log('[XtermTerminal] Connecting to:', logUrl.toString());
+        return { wsFullUrl };
       } catch (error) {
         console.error('[XtermTerminal] Failed to parse URL:', error);
         return null;
@@ -454,7 +456,7 @@ export function XtermTerminal({
         return;
       }
 
-      const { wsFullUrl, authorization } = parsed;
+      const { wsFullUrl } = parsed;
 
       console.log('[XtermTerminal] Creating WebSocket connection...');
       socket = new WebSocket(wsFullUrl, ['tty']);
@@ -465,12 +467,8 @@ export function XtermTerminal({
         console.log('[XtermTerminal] WebSocket connected');
         stableOnConnected();
 
-        // Send initial terminal size and AuthToken to ttyd
-        // AuthToken is required when ttyd is started with -c parameter (HTTP Basic Auth)
-        // The value is base64(username:password), same as the authorization URL parameter
-        // See: docs/technical-notes/TTYD_AUTHENTICATION.md
+        // Send initial terminal size to ttyd
         const initMsg = JSON.stringify({
-          AuthToken: authorization,
           columns: terminal!.cols,
           rows: terminal!.rows,
         });

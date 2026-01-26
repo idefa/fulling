@@ -13,7 +13,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Prisma } from '@prisma/client';
 
 import { TerminalDisplay } from './terminal-display';
@@ -72,6 +72,30 @@ export function TerminalContainer({ project, sandbox, isVisible = true }: Termin
     }
     return undefined;
   })();
+
+  // =========================================================================
+  // Extract TTYD Token and Construct URL
+  // =========================================================================
+
+  const ttydUrlWithAuth = useMemo(() => {
+    if (!sandbox?.ttydUrl) return undefined;
+
+    const token = project.environments?.find((env) => env.key === 'TTYD_ACCESS_TOKEN')?.value;
+
+    // If no token, return original URL
+    if (!token) {
+      return sandbox.ttydUrl;
+    }
+
+    try {
+      const url = new URL(sandbox.ttydUrl);
+      url.searchParams.append('arg', token);
+      return url.toString();
+    } catch (_e) {
+      console.error('Invalid ttydUrl:', sandbox.ttydUrl);
+      return sandbox.ttydUrl;
+    }
+  }, [sandbox, project.environments]);
 
   // =========================================================================
   // Tab Operations
@@ -151,7 +175,7 @@ export function TerminalContainer({ project, sandbox, isVisible = true }: Termin
             <TerminalDisplay
               key={tab.id}
               sandboxId={sandbox?.id ?? ''}
-              ttydUrl={sandbox?.ttydUrl}
+              ttydUrl={ttydUrlWithAuth}
               status={sandbox?.status ?? 'CREATING'}
               tabId={tab.id}
               fileBrowserUrl={sandbox?.fileBrowserUrl}

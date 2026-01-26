@@ -3,12 +3,14 @@
 # ttyd Session Handler Script
 # =============================================================================
 #
-# This script handles terminal session setup after authentication.
-# NOTE: Authentication is now handled by ttyd's HTTP Basic Auth (-c parameter).
-#       This script only handles session tracking for file upload cwd detection.
+# This script handles authentication and terminal session setup.
 #
-# Arguments (passed via URL ?arg=...):
-#   $1 - TERMINAL_SESSION_ID (optional, for file upload directory tracking)
+# Arguments (passed via URL ?arg=TOKEN&arg=SESSION_ID):
+#   $1 - AUTH_TOKEN (Required, must match TTYD_ACCESS_TOKEN env var)
+#   $2 - TERMINAL_SESSION_ID (Optional, for file upload directory tracking)
+#
+# Authentication:
+#   - Validates $1 against TTYD_ACCESS_TOKEN environment variable
 #
 # Session Tracking:
 #   - Stores shell PID in /tmp/.terminal-session-{SESSION_ID}
@@ -16,6 +18,26 @@
 #   - Used for file uploads to go to the terminal's current directory
 #
 # =============================================================================
+
+# -----------------------------------------------------------------------------
+# Authentication Check
+# -----------------------------------------------------------------------------
+if [ -z "$TTYD_ACCESS_TOKEN" ]; then
+    echo "ERROR: TTYD_ACCESS_TOKEN environment variable is not set."
+    echo "Server configuration error."
+    exit 1
+fi
+
+if [ "$#" -lt 1 ] || [ "$1" != "$TTYD_ACCESS_TOKEN" ]; then
+    echo "🚫 Authentication failed."
+    echo "Invalid or missing access token."
+    # Sleep to prevent brute-force attacks and keep the window open so user sees error
+    sleep 5
+    exit 1
+fi
+
+# Shift arguments so $2 becomes $1 (SESSION_ID)
+shift
 
 # -----------------------------------------------------------------------------
 # Handle terminal session ID for file upload directory tracking

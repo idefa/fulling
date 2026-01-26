@@ -187,7 +187,7 @@ RUN set -eux; \
 RUN set -eux; \
     # Download and install eza
     wget -q -O - https://github.com/eza-community/eza/releases/latest/download/eza_x86_64-unknown-linux-gnu.tar.gz | tar xz -C /usr/local/bin; \
-    # Download and install ttyd (using labring fork with ?authorization= support)
+    # Download and install ttyd (using labring fork)
     wget -q -O /usr/local/bin/ttyd https://github.com/labring/ttyd/releases/download/1.7.7/ttyd.x86_64; \
     # Set executable permissions
     chmod +x /usr/local/bin/eza /usr/local/bin/ttyd; \
