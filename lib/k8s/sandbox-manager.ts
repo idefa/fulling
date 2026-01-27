@@ -966,6 +966,16 @@ echo "✓ Files copied: $FILE_COUNT"
 echo "⚠ node_modules not included - run 'pnpm install' to install dependencies"
 echo "✓ To start: cd ~/next && pnpm install && pnpm dev"
 echo ""
+
+echo "=== Installing Claude Code ==="
+export NPM_CONFIG_PREFIX=/home/fulling/.npm-global
+mkdir -p $NPM_CONFIG_PREFIX
+npm install -g @anthropic-ai/claude-code
+if ! grep -q ".npm-global/bin" /home/fulling/.bashrc; then
+  echo 'export PATH=/home/fulling/.npm-global/bin:$PATH' >> /home/fulling/.bashrc
+fi
+echo "✓ Claude Code installed"
+
 echo "=== Init Container: Completed successfully ==="
     `.trim()
   }

@@ -1,8 +1,7 @@
-import { redirect } from 'next/navigation';
+import ProjectDashboard from '@/components/project-dashboard';
 
 export default async function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
 
-  // Redirect to terminal page (main view)
-  redirect(`/projects/${id}/terminal`);
+  return <ProjectDashboard projectId={id} />;
 }

@@ -15,11 +15,13 @@ export default async function ProjectLayout({
   children: React.ReactNode;
   params: Promise<{ id: string }>;
 }) {
-  const session = await auth();
-
-  if (!session) {
-    redirect('/login');
-  }
+  // Mock session for no-login mode
+  const session = {
+    user: {
+      id: 'default-user',
+      name: 'Default User',
+    }
+  };
 
   const { id } = await params;
 
