@@ -27,6 +27,11 @@ export async function getK8sServiceForUser(userId: string): Promise<KubernetesSe
   })
 
   if (!kubeconfigEntry) {
+    // Fallback for default-user (auth bypass mode) or when running in cluster with service account
+    // Pass empty string to load default kubeconfig (in-cluster or default file)
+    if (userId === 'default-user') {
+      return k8sServiceFactory.getService(userId, '')
+    }
     throw new Error(`User [${userId}] does not have KUBECONFIG configured`)
   }
 
