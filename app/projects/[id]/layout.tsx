@@ -16,10 +16,7 @@ export default async function ProjectLayout({
   params: Promise<{ id: string }>;
 }) {
   const session = await auth();
-
-  if (!session) {
-    redirect('/login');
-  }
+  const userId = session?.user?.id || 'default-user';
 
   const { id } = await params;
 
@@ -28,7 +25,7 @@ export default async function ProjectLayout({
   const project = await prisma.project.findFirst({
     where: {
       id: id,
-      userId: session.user.id,
+      userId: userId,
     },
     select: {
       id: true,
@@ -44,7 +41,7 @@ export default async function ProjectLayout({
     <div className="h-screen flex flex-col text-foreground overflow-hidden">
       <div className="flex-1 flex overflow-hidden">
         {/* Primary Sidebar - VSCode style */}
-        <PrimarySidebar currentProjectId={id} userId={session.user.id} />
+        <PrimarySidebar currentProjectId={id} userId={userId} />
 
         {/* Secondary Sidebar - Project Settings */}
         <ProjectSidebar

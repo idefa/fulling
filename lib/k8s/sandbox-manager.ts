@@ -956,6 +956,25 @@ chmod -R u+rwX,g+rX,o+rX /home/fulling/next 2>&1 || {
 FILE_COUNT=$(find /home/fulling/next -type f | wc -l)
 echo "✓ Copied $FILE_COUNT files"
 
+# -----------------------------------------------------------------------------
+# Step 3: Install Claude Code (if not exists)
+# -----------------------------------------------------------------------------
+echo "→ Checking @anthropic-ai/claude-code..."
+# Check if npm is available first
+if command -v npm >/dev/null 2>&1; then
+  if npm list -g @anthropic-ai/claude-code > /dev/null 2>&1; then
+    echo "✓ @anthropic-ai/claude-code already installed"
+  else
+    echo "→ Installing @anthropic-ai/claude-code..."
+    # Use unsafe-perm to allow root install if needed, though usually fine in containers
+    npm install -g @anthropic-ai/claude-code --unsafe-perm=true --allow-root 2>&1 || {
+      echo "⚠ Warning: Failed to install @anthropic-ai/claude-code"
+    }
+  fi
+else
+  echo "⚠ Warning: npm not found, skipping @anthropic-ai/claude-code installation"
+fi
+
 echo ""
 echo "=== Initialization Summary ==="
 echo "✓ .bashrc: $([ -f /home/fulling/.bashrc ] && echo 'ready' || echo 'missing')"
