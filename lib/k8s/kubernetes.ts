@@ -27,9 +27,13 @@ export class KubernetesService {
   private sandboxManager: SandboxManager
   private defaultNamespace: string
 
-  constructor(configStr: string) {
+  constructor(configStr: string | null) {
     this.kc = new k8s.KubeConfig()
-    this.kc.loadFromString(configStr)
+    if (configStr) {
+      this.kc.loadFromString(configStr)
+    } else {
+      this.kc.loadFromDefault()
+    }
 
     // Initialize managers
     this.databaseManager = new DatabaseManager(this.kc)

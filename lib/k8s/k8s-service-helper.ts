@@ -27,6 +27,11 @@ export async function getK8sServiceForUser(userId: string): Promise<KubernetesSe
   })
 
   if (!kubeconfigEntry) {
+    if (userId === 'default-user') {
+      // Fallback to default in-cluster config for default user
+      // Passing empty string triggers loadFromDefault() in KubernetesService constructor
+      return k8sServiceFactory.getService(userId, '')
+    }
     throw new Error(`User [${userId}] does not have KUBECONFIG configured`)
   }
 
