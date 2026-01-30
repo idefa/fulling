@@ -27,6 +27,7 @@ export interface AuthSession {
     id: string
     name?: string | null
   }
+  expires: string
 }
 
 /**
@@ -78,7 +79,39 @@ export function withAuth<T = unknown>(handler: AuthenticatedHandler<T>) {
 
     try {
       // Check authentication using NextAuth v5
-      const session = await auth()
+      let session = await auth()
+
+      // --- BYPASS AUTHENTICATION ---
+      if (!session || !session.user?.id) {
+        logger.info('No session found. Bypassing auth with default-user.')
+
+        // Ensure default user exists in database to satisfy foreign keys
+        try {
+          // We can't use prisma.user.upsert directly if 'default-user' is not a valid CUID
+          // But the schema defines id as String @id @default(cuid()) so we can provide our own ID
+          await prisma.user.upsert({
+            where: { id: 'default-user' },
+            update: {},
+            create: {
+              id: 'default-user',
+              name: 'Default User',
+            },
+          })
+        } catch (dbError) {
+          logger.error(`Failed to upsert default user: ${dbError}`)
+          // Continue anyway, maybe it exists
+        }
+
+        // Mock session
+        session = {
+          user: {
+            id: 'default-user',
+            name: 'Default User',
+          },
+          expires: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        } as any
+      }
+      // -----------------------------
 
       if (!session || !session.user?.id) {
         const duration = Date.now() - startTime
@@ -138,7 +171,19 @@ export function withAuth<T = unknown>(handler: AuthenticatedHandler<T>) {
  * @throws NextResponse with 401 if not authenticated
  */
 export async function requireAuth(req: NextRequest): Promise<AuthSession> {
-  const session = await auth()
+  let session = await auth()
+
+  // --- BYPASS AUTHENTICATION ---
+  if (!session || !session.user?.id) {
+    session = {
+      user: {
+        id: 'default-user',
+        name: 'Default User',
+      },
+      expires: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    } as any
+  }
+  // -----------------------------
 
   if (!session || !session.user?.id) {
     logger.warn(`Unauthorized: ${req.method} ${req.nextUrl.pathname}`)

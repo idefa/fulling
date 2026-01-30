@@ -966,6 +966,32 @@ echo "✓ Files copied: $FILE_COUNT"
 echo "⚠ node_modules not included - run 'pnpm install' to install dependencies"
 echo "✓ To start: cd ~/next && pnpm install && pnpm dev"
 echo ""
+
+# -----------------------------------------------------------------------------
+# Step 3: Install Claude Code (if not exists)
+# -----------------------------------------------------------------------------
+echo "→ Checking for Claude Code..."
+# Configure npm to use a directory in the persistent volume
+export NPM_CONFIG_PREFIX=/home/fulling/.npm-global
+mkdir -p "$NPM_CONFIG_PREFIX"
+
+if [ ! -f "$NPM_CONFIG_PREFIX/bin/claude" ]; then
+  echo "→ Installing @anthropic-ai/claude-code..."
+  # Use --no-audit and --no-fund to speed up installation and reduce noise
+  npm install -g @anthropic-ai/claude-code --no-audit --no-fund --quiet
+  echo "✓ Claude Code installed"
+else
+  echo "✓ Claude Code already installed"
+fi
+
+# Ensure PATH is updated in .bashrc if not present
+if ! grep -q "npm-global/bin" /home/fulling/.bashrc; then
+  echo "" >> /home/fulling/.bashrc
+  echo "# Add global npm bin to PATH" >> /home/fulling/.bashrc
+  echo 'export PATH="$HOME/.npm-global/bin:$PATH"' >> /home/fulling/.bashrc
+  echo "✓ Added .npm-global/bin to PATH in .bashrc"
+fi
+
 echo "=== Init Container: Completed successfully ==="
     `.trim()
   }
