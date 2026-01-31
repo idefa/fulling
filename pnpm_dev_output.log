@@ -1,0 +1,70 @@
+
+> fulling@0.4.1 dev /app
+> next dev -H 0.0.0.0 -p 3000
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+   ▲ Next.js 16.0.10 (Turbopack)
+   - Local:         http://localhost:3000
+   - Network:       http://0.0.0.0:3000
+
+ ✓ Starting...
+Attention: Next.js now collects completely anonymous telemetry regarding usage.
+This information is used to shape Next.js' roadmap and prioritize features.
+You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+https://nextjs.org/telemetry
+
+ ○ Compiling instrumentation Node.js ...
+{"level":30,"time":1769851206664,"pid":2788,"hostname":"devbox","module":"instrumentation","msg":"🚀 Application initialization started"}
+❌ Invalid environment variables: [
+  {
+    expected: 'string',
+    code: 'invalid_type',
+    path: [ 'DATABASE_URL' ],
+    message: 'Invalid input: expected string, received undefined'
+  }
+]
+{"level":30,"time":1769851206666,"pid":2788,"hostname":"devbox","module":"lib/startup","msg":"Initializing application..."}
+{"level":30,"time":1769851206666,"pid":2788,"hostname":"devbox","module":"lib/startup","msg":"Registering event listeners..."}
+{"level":50,"time":1769851207588,"pid":2788,"hostname":"devbox","module":"lib/startup","msg":"Failed to register event listeners: Error: Invalid environment variables"}
+{"level":50,"time":1769851207588,"pid":2788,"hostname":"devbox","module":"instrumentation","msg":"❌ Application initialization failed: Error: Invalid environment variables"}
+ ✓ Ready in 9.3s
+ ○ Compiling / ...
+ GET / 307 in 6.4s (compile: 5.9s, render: 550ms)
+ GET /projects 200 in 2.6s (compile: 2.1s, render: 474ms)
+ ○ Compiling /api/projects ...
+❌ Invalid environment variables: [
+  {
+    expected: 'string',
+    code: 'invalid_type',
+    path: [ 'DATABASE_URL' ],
+    message: 'Invalid input: expected string, received undefined'
+  }
+]
+ ⨯ Error: Invalid environment variables
+    at module evaluation (lib/env.ts:5:29)
+    at module evaluation (lib/auth.ts:7:1)
+    at module evaluation (app/api/auth/[...nextauth]/route.ts:1:1)
+    at Object.<anonymous> (.next/dev/server/app/api/auth/[...nextauth]/route.js:50:3)
+  3 | import { z } from 'zod'
+  4 |
+> 5 | export const env = createEnv({
+    |                             ^
+  6 |   /*
+  7 |    * Serverside Environment variables, not available on the client.
+  8 |    * Will throw if you access these variables on the client. {
+  page: '/api/auth/session'
+}
+ ⨯ Error: Invalid environment variables
+    at module evaluation (lib/env.ts:5:29)
+    at module evaluation (lib/auth.ts:7:1)
+    at module evaluation (app/api/auth/[...nextauth]/route.ts:1:1)
+    at Object.<anonymous> (.next/dev/server/app/api/auth/[...nextauth]/route.js:50:3)
+  3 | import { z } from 'zod'
+  4 |
+> 5 | export const env = createEnv({
+    |                             ^
+  6 |   /*
+  7 |    * Serverside Environment variables, not available on the client.
+  8 |    * Will throw if you access these variables on the client. {
+  page: '/api/projects'
+}

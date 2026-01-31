@@ -956,6 +956,39 @@ chmod -R u+rwX,g+rX,o+rX /home/fulling/next 2>&1 || {
 FILE_COUNT=$(find /home/fulling/next -type f | wc -l)
 echo "✓ Copied $FILE_COUNT files"
 
+# -----------------------------------------------------------------------------
+# Step 3: Install Claude Code (Global Tool)
+# -----------------------------------------------------------------------------
+echo "→ Checking Claude Code installation..."
+
+# Create global directory on the volume
+mkdir -p /home/fulling/.npm-global
+
+# Configure npm to use this directory (local to this run)
+export NPM_CONFIG_PREFIX=/home/fulling/.npm-global
+
+# Add to PATH in .bashrc if not present
+if ! grep -q "/home/fulling/.npm-global/bin" /home/fulling/.bashrc; then
+  echo "→ Adding npm global bin to PATH in .bashrc"
+  echo "" >> /home/fulling/.bashrc
+  echo "# NPM Global Binaries" >> /home/fulling/.bashrc
+  echo "export PATH=/home/fulling/.npm-global/bin:\\$PATH" >> /home/fulling/.bashrc
+fi
+
+# Check if claude is installed
+if [ ! -f /home/fulling/.npm-global/bin/claude ]; then
+  echo "→ Installing @anthropic-ai/claude-code..."
+  # Install with --quiet to reduce noise, unless error
+  npm install -g @anthropic-ai/claude-code --quiet
+  echo "✓ Claude Code installed"
+else
+  echo "✓ Claude Code already installed"
+fi
+
+# Ensure ownership is correct for the user (1001)
+echo "→ Setting ownership for .npm-global..."
+chown -R 1001:1001 /home/fulling/.npm-global
+
 echo ""
 echo "=== Initialization Summary ==="
 echo "✓ .bashrc: $([ -f /home/fulling/.bashrc ] && echo 'ready' || echo 'missing')"
