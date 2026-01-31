@@ -2,17 +2,15 @@
  * API Authentication Utilities
  *
  * Unified authentication helpers for Next.js 15 App Router API routes
- * Based on NextAuth v5 best practices
  *
- * Best Practice (from NextAuth docs):
- * "You should not rely on middleware exclusively for authorization.
- *  Always ensure that the session is verified as close to your data fetching as possible."
+ * MODIFIED: Authentication is bypassed for minimal project management mode.
+ * Always returns a default user session.
  */
 
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 
-import { auth } from '@/lib/auth'
+// import { auth } from '@/lib/auth' // Auth disabled
 import { prisma } from '@/lib/db'
 import { logger as baseLogger } from '@/lib/logger'
 
@@ -46,55 +44,68 @@ type AuthenticatedHandler<T = unknown> = (
   session: AuthSession
 ) => Promise<NextResponse<T>> | NextResponse<T>
 
+// Default User Constants
+const DEFAULT_USER = {
+  id: 'default-user',
+  name: 'Default User',
+}
+
+const DEFAULT_SESSION: AuthSession = {
+  user: DEFAULT_USER,
+}
+
+// Singleton promise to ensure we only check/create once per cold start to reduce DB load
+let defaultUserPromise: Promise<void> | null = null;
+
+/**
+ * Ensure the default user exists in the database
+ */
+async function ensureDefaultUser() {
+  if (!defaultUserPromise) {
+    defaultUserPromise = (async () => {
+      try {
+        await prisma.user.upsert({
+          where: { id: DEFAULT_USER.id },
+          update: {},
+          create: {
+            id: DEFAULT_USER.id,
+            name: DEFAULT_USER.name,
+          },
+        });
+        logger.info('Default user ensured in database');
+      } catch (error) {
+        logger.error(`Failed to ensure default user: ${error}`);
+        // Reset promise so we try again next time if it failed
+        defaultUserPromise = null;
+        throw error;
+      }
+    })();
+  }
+  return defaultUserPromise;
+}
+
 /**
  * Higher-Order Function: Wrap API route handlers with authentication
  *
- * This is the RECOMMENDED approach for protecting API routes.
- * It automatically checks authentication and passes verified session to your handler.
- *
- * Example usage:
- * ```typescript
- * export const GET = withAuth(async (req, context, session) => {
- *   // session.user.id is guaranteed to exist
- *   const userId = session.user.id
- *
- *   const data = await getData(userId)
- *   return NextResponse.json(data)
- * })
- *
- * export const POST = withAuth(async (req, context, session) => {
- *   const body = await req.json()
- *   // ... your logic
- *   return NextResponse.json({ success: true })
- * })
- * ```
+ * MODIFIED: Bypasses real auth and injects default user.
  *
  * @param handler - Your route handler function
- * @returns Wrapped handler that checks auth before execution
+ * @returns Wrapped handler that provides default session
  */
 export function withAuth<T = unknown>(handler: AuthenticatedHandler<T>) {
   return async (req: NextRequest, context: RouteContext): Promise<NextResponse<T>> => {
     const startTime = Date.now()
 
     try {
-      // Check authentication using NextAuth v5
-      const session = await auth()
+      // AUTH BYPASS: Ensure default user exists
+      await ensureDefaultUser()
 
-      if (!session || !session.user?.id) {
-        const duration = Date.now() - startTime
-        logger.warn(
-          `Unauthorized access attempt: ${req.method} ${req.nextUrl.pathname} (${duration}ms)`
-        )
-        return NextResponse.json(
-          { error: 'Unauthorized' },
-          { status: 401 }
-        ) as NextResponse<T>
-      }
+      const session = DEFAULT_SESSION
 
-      // Log successful authentication
+      // Log successful authentication (mock)
       const duration = Date.now() - startTime
       logger.debug(
-        `Auth OK: ${req.method} ${req.nextUrl.pathname} | User: ${session.user.id} (${duration}ms)`
+        `Auth Bypassed (Default User): ${req.method} ${req.nextUrl.pathname} | User: ${session.user.id} (${duration}ms)`
       )
 
       // Call the original handler with verified session
@@ -120,32 +131,16 @@ export function withAuth<T = unknown>(handler: AuthenticatedHandler<T>) {
 /**
  * Manual auth check: Returns session or throws 401 response
  *
- * Use this when you need more control or can't use the withAuth wrapper.
- *
- * Example usage:
- * ```typescript
- * export async function GET(req: NextRequest) {
- *   const session = await requireAuth(req)
- *   // session.user.id is guaranteed to exist
- *
- *   const data = await getData(session.user.id)
- *   return NextResponse.json(data)
- * }
- * ```
+ * MODIFIED: Always returns default session.
  *
  * @param req - Next.js request object (for logging)
  * @returns Verified session
- * @throws NextResponse with 401 if not authenticated
  */
 export async function requireAuth(req: NextRequest): Promise<AuthSession> {
-  const session = await auth()
+  await ensureDefaultUser()
+  const session = DEFAULT_SESSION
 
-  if (!session || !session.user?.id) {
-    logger.warn(`Unauthorized: ${req.method} ${req.nextUrl.pathname}`)
-    throw NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
-
-  logger.debug(`Authenticated: ${req.method} ${req.nextUrl.pathname} | User: ${session.user.id}`)
+  logger.debug(`Authenticated (Bypassed): ${req.method} ${req.nextUrl.pathname} | User: ${session.user.id}`)
 
   return session as AuthSession
 }
@@ -153,33 +148,13 @@ export async function requireAuth(req: NextRequest): Promise<AuthSession> {
 /**
  * Optional auth check: Returns session or null (no error)
  *
- * Use for endpoints that behave differently for authenticated vs anonymous users.
+ * MODIFIED: Always returns default session.
  *
- * Example usage:
- * ```typescript
- * export async function GET(req: NextRequest) {
- *   const session = await optionalAuth()
- *
- *   if (session) {
- *     // Return personalized data
- *     return NextResponse.json({ data: getPrivateData(session.user.id) })
- *   } else {
- *     // Return public data
- *     return NextResponse.json({ data: getPublicData() })
- *   }
- * }
- * ```
- *
- * @returns Session or null
+ * @returns Session
  */
 export async function optionalAuth(): Promise<AuthSession | null> {
-  const session = await auth()
-
-  if (!session || !session.user?.id) {
-    return null
-  }
-
-  return session as AuthSession
+  await ensureDefaultUser()
+  return DEFAULT_SESSION
 }
 
 /**
