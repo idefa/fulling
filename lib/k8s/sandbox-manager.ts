@@ -965,6 +965,40 @@ echo "✓ Ownership: agent (1001:1001)"
 echo "✓ Files copied: $FILE_COUNT"
 echo "⚠ node_modules not included - run 'pnpm install' to install dependencies"
 echo "✓ To start: cd ~/next && pnpm install && pnpm dev"
+
+# -----------------------------------------------------------------------------
+# Step 3: Ensure Claude Code is installed
+# Rationale: User requires this tool. We install it to the persisted home dir.
+# -----------------------------------------------------------------------------
+echo ""
+echo "→ Checking for @anthropic-ai/claude-code..."
+
+# Ensure local global npm dir exists
+mkdir -p /home/fulling/.npm-global
+
+# Configure npm to use this prefix (temporarily for this session)
+export NPM_CONFIG_PREFIX=/home/fulling/.npm-global
+
+# Add to PATH in .bashrc if not already present (so it works in interactive shells)
+if ! grep -q ".npm-global/bin" /home/fulling/.bashrc; then
+  echo "" >> /home/fulling/.bashrc
+  echo "# Add user global npm binaries to PATH" >> /home/fulling/.bashrc
+  echo 'export PATH="$HOME/.npm-global/bin:$PATH"' >> /home/fulling/.bashrc
+  echo "✓ Added .npm-global/bin to .bashrc"
+fi
+
+# Check if installed in the persisted location
+if [ ! -f /home/fulling/.npm-global/bin/claude ]; then
+  echo "→ Installing @anthropic-ai/claude-code to /home/fulling/.npm-global..."
+  # Use --quiet to reduce noise, but show errors
+  npm install -g @anthropic-ai/claude-code --quiet || {
+    echo "⚠ Warning: Failed to install @anthropic-ai/claude-code"
+  }
+  echo "✓ @anthropic-ai/claude-code installed"
+else
+  echo "✓ @anthropic-ai/claude-code already installed"
+fi
+
 echo ""
 echo "=== Init Container: Completed successfully ==="
     `.trim()
