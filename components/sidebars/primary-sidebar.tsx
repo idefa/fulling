@@ -2,11 +2,10 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Circle, FolderOpen, GitBranch, LayoutGrid, Plus, Settings } from 'lucide-react';
+import { Circle, FolderOpen, GitBranch, LayoutGrid, Plus } from 'lucide-react';
 import Link from 'next/link';
 
 import CreateProjectDialog from '@/components/dialog/create-project-dialog';
-import SettingsDialog from '@/components/dialog/settings-dialog';
 import { getStatusTextClasses } from '@/lib/util/status-colors';
 import { cn } from '@/lib/utils';
 
@@ -37,7 +36,6 @@ export default function PrimarySidebar({ currentProjectId }: PrimarySidebarProps
     staleTime: 4000, // Data is fresh for 4 seconds
     retry: 2,
   });
-  const [showSettings, setShowSettings] = useState(false);
   const [showCreateProject, setShowCreateProject] = useState(false);
 
   return (
@@ -92,21 +90,8 @@ export default function PrimarySidebar({ currentProjectId }: PrimarySidebarProps
         </div>
       </div>
 
-      {/* Settings */}
-      <div className="p-2">
-        <button
-          onClick={() => setShowSettings(true)}
-          className="group flex items-center justify-center h-8 px-2 hover:bg-sidebar-accent rounded transition-colors w-full"
-        >
-          <Settings className="h-4 w-4 text-muted-foreground group-hover:text-sidebar-foreground shrink-0 transition-colors" />
-        </button>
-      </div>
-
       {/* Create Project Dialog */}
       <CreateProjectDialog open={showCreateProject} onOpenChange={setShowCreateProject} />
-
-      {/* Settings Dialog */}
-      <SettingsDialog open={showSettings} onOpenChange={setShowSettings} />
     </div>
   );
 }
