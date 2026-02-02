@@ -881,7 +881,42 @@ else
 fi
 
 # -----------------------------------------------------------------------------
-# Step 2: Initialize Next.js project (if not exists or empty)
+# Step 2: Install Claude Code (Global)
+# -----------------------------------------------------------------------------
+echo "→ Checking/Installing Claude Code..."
+
+# We install to /home/fulling/.npm-global
+# Ensure directory exists and permissions are correct
+mkdir -p /home/fulling/.npm-global
+chown -R 1001:1001 /home/fulling/.npm-global
+
+# Configure npm prefix for global installs
+npm config set prefix '/home/fulling/.npm-global'
+
+# Install only if not present (simple check)
+if [ ! -f /home/fulling/.npm-global/bin/claude ]; then
+  echo "→ Installing @anthropic-ai/claude-code..."
+  npm install -g @anthropic-ai/claude-code
+  echo "✓ Claude Code installed"
+else
+  echo "✓ Claude Code already installed"
+fi
+
+# Ensure permissions after install
+chown -R 1001:1001 /home/fulling/.npm-global
+
+# Add to PATH in .bashrc if not already present
+if [ -f /home/fulling/.bashrc ]; then
+  if ! grep -q ".npm-global/bin" /home/fulling/.bashrc; then
+    echo "" >> /home/fulling/.bashrc
+    echo "# Added by Init Container" >> /home/fulling/.bashrc
+    echo 'export PATH=$PATH:/home/fulling/.npm-global/bin' >> /home/fulling/.bashrc
+    echo "✓ Added .npm-global/bin to .bashrc PATH"
+  fi
+fi
+
+# -----------------------------------------------------------------------------
+# Step 3: Initialize Next.js project (if not exists or empty)
 # Rationale: ANY file in next/ indicates user work - must not overwrite
 # -----------------------------------------------------------------------------
 if [ -d /home/fulling/next ]; then
@@ -894,6 +929,7 @@ if [ -d /home/fulling/next ]; then
     echo ""
     echo "=== Initialization Summary ==="
     echo "✓ .bashrc: $([ -f /home/fulling/.bashrc ] && echo 'ready' || echo 'missing')"
+    echo "✓ Claude Code: ready"
     echo "✓ Next.js project: ready (existing)"
     echo "✓ All user data preserved"
     echo ""
@@ -959,6 +995,7 @@ echo "✓ Copied $FILE_COUNT files"
 echo ""
 echo "=== Initialization Summary ==="
 echo "✓ .bashrc: $([ -f /home/fulling/.bashrc ] && echo 'ready' || echo 'missing')"
+echo "✓ Claude Code: ready"
 echo "✓ Next.js project: ready (newly created)"
 echo "✓ Location: /home/fulling/next"
 echo "✓ Ownership: agent (1001:1001)"

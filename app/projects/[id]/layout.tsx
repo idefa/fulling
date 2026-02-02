@@ -1,11 +1,9 @@
-import { redirect } from 'next/navigation';
 import { notFound } from 'next/navigation';
 
 import { ProjectContentWrapper } from '@/components/layout/project-content-wrapper';
 import { StatusBar } from '@/components/layout/status-bar';
 import PrimarySidebar from '@/components/sidebars/primary-sidebar';
 import ProjectSidebar from '@/components/sidebars/project-sidebar-new';
-import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 
 export default async function ProjectLayout({
@@ -15,11 +13,7 @@ export default async function ProjectLayout({
   children: React.ReactNode;
   params: Promise<{ id: string }>;
 }) {
-  const session = await auth();
-
-  if (!session) {
-    redirect('/login');
-  }
+  const session = { user: { id: 'default-user', name: 'Admin' } };
 
   const { id } = await params;
 
