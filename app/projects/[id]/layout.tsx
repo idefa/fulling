@@ -17,10 +17,6 @@ export default async function ProjectLayout({
 }) {
   const session = await auth();
 
-  if (!session) {
-    redirect('/login');
-  }
-
   const { id } = await params;
 
   // Only need to check if project exists and belongs to user

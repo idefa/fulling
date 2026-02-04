@@ -863,6 +863,19 @@ set -e
 echo "=== Init Container: Home Directory Initialization ==="
 
 # -----------------------------------------------------------------------------
+# Step 0: Install claude-code (Global per-user)
+# -----------------------------------------------------------------------------
+export NPM_CONFIG_PREFIX=/home/fulling/.npm-global
+if [ ! -f /home/fulling/.npm-global/bin/claude ]; then
+  echo "→ Installing claude-code..."
+  mkdir -p /home/fulling/.npm-global
+  npm install -g @anthropic-ai/claude-code
+  echo "✓ claude-code installed"
+else
+  echo "✓ claude-code already installed"
+fi
+
+# -----------------------------------------------------------------------------
 # Step 1: Initialize .bashrc (if not exists)
 # Rationale: User may customize .bashrc, so we never overwrite existing file
 # -----------------------------------------------------------------------------
@@ -878,6 +891,14 @@ else
   else
     echo "⚠ Warning: /etc/skel/.bashrc not found in image"
   fi
+fi
+
+# Ensure PATH includes .npm-global/bin
+if ! grep -q "npm-global/bin" /home/fulling/.bashrc; then
+  echo "" >> /home/fulling/.bashrc
+  echo "# Add User Global NPM binaries to PATH" >> /home/fulling/.bashrc
+  echo 'export PATH="/home/fulling/.npm-global/bin:$PATH"' >> /home/fulling/.bashrc
+  echo "✓ Added .npm-global/bin to PATH in .bashrc"
 fi
 
 # -----------------------------------------------------------------------------
