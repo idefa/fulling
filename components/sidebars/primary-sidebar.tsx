@@ -92,15 +92,7 @@ export default function PrimarySidebar({ currentProjectId }: PrimarySidebarProps
         </div>
       </div>
 
-      {/* Settings */}
-      <div className="p-2">
-        <button
-          onClick={() => setShowSettings(true)}
-          className="group flex items-center justify-center h-8 px-2 hover:bg-sidebar-accent rounded transition-colors w-full"
-        >
-          <Settings className="h-4 w-4 text-muted-foreground group-hover:text-sidebar-foreground shrink-0 transition-colors" />
-        </button>
-      </div>
+      {/* Settings - Removed for minimal version */}
 
       {/* Create Project Dialog */}
       <CreateProjectDialog open={showCreateProject} onOpenChange={setShowCreateProject} />

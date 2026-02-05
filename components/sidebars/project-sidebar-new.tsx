@@ -34,36 +34,16 @@ export default function ProjectSidebar({ projectId }: ProjectSidebarProps) {
       icon: Terminal,
       href: `/projects/${projectId}/terminal`,
     },
-    { id: 'database', label: 'Database', icon: Database, href: `/projects/${projectId}/database` },
+    {
+      id: 'files',
+      label: 'File Browser',
+      icon: Package, // Using Package icon as placeholder
+      href: `/projects/${projectId}/files`,
+    },
   ];
 
-  const configSections = [
-    {
-      id: 'environment',
-      label: 'Environment Variables',
-      icon: Package,
-      href: `/projects/${projectId}/environment`,
-    },
-    {
-      id: 'secrets',
-      label: 'Secret Configuration',
-      icon: Key,
-      href: `/projects/${projectId}/secrets`,
-    },
-    { id: 'auth', label: 'Auth Configuration', icon: Shield, href: `/projects/${projectId}/auth` },
-    {
-      id: 'payment',
-      label: 'Payment Configuration',
-      icon: CreditCard,
-      href: `/projects/${projectId}/payment`,
-    },
-    {
-      id: 'github',
-      label: 'GitHub Integration',
-      icon: Github,
-      href: `/projects/${projectId}/github`,
-    },
-  ];
+  // Minimal version: Removed detailed config sections
+  const configSections: typeof topSections = [];
 
   return (
     <div

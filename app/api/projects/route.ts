@@ -75,13 +75,11 @@ export const GET = withAuth<GetProjectsResponse>(async (req, _context, session) 
       {
         name: {
           contains: keywordParam,
-          mode: 'insensitive',
         },
       },
       {
         description: {
           contains: keywordParam,
-          mode: 'insensitive',
         },
       },
     ]
