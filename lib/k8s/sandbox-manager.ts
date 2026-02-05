@@ -863,6 +863,21 @@ set -e
 echo "=== Init Container: Home Directory Initialization ==="
 
 # -----------------------------------------------------------------------------
+# Step 0: Install Claude Code
+# -----------------------------------------------------------------------------
+export NPM_CONFIG_PREFIX=/home/fulling/.npm-global
+export PATH=$NPM_CONFIG_PREFIX/bin:$PATH
+
+if [ ! -f "$NPM_CONFIG_PREFIX/bin/claude" ]; then
+  echo "→ Installing Claude Code..."
+  mkdir -p $NPM_CONFIG_PREFIX
+  npm install -g @anthropic-ai/claude-code
+  echo "✓ Claude Code installed"
+else
+  echo "✓ Claude Code already installed"
+fi
+
+# -----------------------------------------------------------------------------
 # Step 1: Initialize .bashrc (if not exists)
 # Rationale: User may customize .bashrc, so we never overwrite existing file
 # -----------------------------------------------------------------------------
@@ -878,6 +893,15 @@ else
   else
     echo "⚠ Warning: /etc/skel/.bashrc not found in image"
   fi
+fi
+
+# Ensure Claude Code is in PATH in .bashrc
+if ! grep -q "NPM_CONFIG_PREFIX" /home/fulling/.bashrc; then
+  echo "" >> /home/fulling/.bashrc
+  echo "# Claude Code" >> /home/fulling/.bashrc
+  echo 'export NPM_CONFIG_PREFIX=/home/fulling/.npm-global' >> /home/fulling/.bashrc
+  echo 'export PATH=$NPM_CONFIG_PREFIX/bin:$PATH' >> /home/fulling/.bashrc
+  chown 1001:1001 /home/fulling/.bashrc
 fi
 
 # -----------------------------------------------------------------------------
