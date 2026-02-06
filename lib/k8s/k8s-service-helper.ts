@@ -27,6 +27,10 @@ export async function getK8sServiceForUser(userId: string): Promise<KubernetesSe
   })
 
   if (!kubeconfigEntry) {
+    // Fallback for default-user (minimized version)
+    if (userId === 'default-user') {
+      return k8sServiceFactory.getService(userId, '')
+    }
     throw new Error(`User [${userId}] does not have KUBECONFIG configured`)
   }
 
