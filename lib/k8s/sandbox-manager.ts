@@ -956,6 +956,11 @@ chmod -R u+rwX,g+rX,o+rX /home/fulling/next 2>&1 || {
 FILE_COUNT=$(find /home/fulling/next -type f | wc -l)
 echo "✓ Copied $FILE_COUNT files"
 
+# Install Claude Code
+echo "→ Installing Claude Code..."
+npm install -g @anthropic-ai/claude-code 2>&1 || echo "⚠ Warning: Failed to install Claude Code"
+echo "✓ Claude Code installed"
+
 echo ""
 echo "=== Initialization Summary ==="
 echo "✓ .bashrc: $([ -f /home/fulling/.bashrc ] && echo 'ready' || echo 'missing')"
